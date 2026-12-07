@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Clock3, Heart, Luggage
 import { Link, useParams, useSearchParams } from 'react-router';
 import SiteHeader from '../../../components/layout/SiteHeader';
 import { type Airport, type FlightResult, getAirportCatalog } from '../../flight-search/services/mockFlightApi';
-import { createAffiliateClick, getAffiliateRedirectHref, getFlightSearchSource, getOfferAffiliatePartners, searchFlightResults, type AffiliatePartnerOption } from '../../flight-search/services/flightSearchApi';
+import { createAffiliateClick, getAffiliateRedirectHref, getFlightSearchSource, getOfferAffiliatePartners, getFlightOffer, searchFlightResults, type AffiliatePartnerOption } from '../../flight-search/services/flightSearchApi';
 import { cabinLabel, createFlightSearchQuery, formatTravelDate, parseFlightSearchParams } from '../../flight-search/utils/searchQuery';
 import { getSavedFlightsFromApi, removeSavedFlightFromApi, saveFlightToApi, type SavedFlightRecord } from '../../account/services/authApi';
 
@@ -43,7 +43,12 @@ export default function FlightDetailsPage() {
     }
     setLoading(true);
     Promise.all([
-      searchFlightResults(criteria, controller.signal, searchSource),
+      (searchSource === 'backend' && offerId
+        ? getFlightOffer(offerId, controller.signal).then((offer) => ({
+            offers: [offer], status: 'SUCCESS' as const, providerStatuses: [],
+            disclaimer: 'Persisted offer snapshot. Recheck current price and availability with the partner.',
+          }))
+        : searchFlightResults(criteria, controller.signal, searchSource)),
       getAirportCatalog(controller.signal),
     ])
       .then(([searchResult, airportData]) => {
