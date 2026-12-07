@@ -533,6 +533,16 @@ test('backend flight search renders API offers, partial provider status and deta
       body: JSON.stringify(backendResponse),
     });
   });
+  await page.route('**/api/v1/offers/opaque-test-offer-token', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(backendResponse.offers[0]),
+    });
+  });
+  await page.route('**/api/v1/offers/opaque-test-offer-token/partners', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
 
   await page.goto('/flights/search?from=BLR&to=DXB&departure=2027-01-15&adults=2&infants=1&cabin=ECONOMY&trip=ONE_WAY&source=backend');
   await expect(page.getByTestId('flight-result-card')).toHaveCount(1);
@@ -553,11 +563,11 @@ test('backend flight search renders API offers, partial provider status and deta
   await page.getByRole('link', { name: /View flight details/i }).click();
   await expect(page.getByRole('heading', { name: 'Flight itinerary' })).toBeVisible();
   await expect(page.getByText('FS100')).toBeVisible();
-  await expect(page.getByText('No booking is made in this demo.')).toBeVisible();
+  await expect(page.getByText(/No booking or payment is made by FlyScanner/)).toBeVisible();
   await expect(page.getByText('Not supplied by search response')).toBeVisible();
-  // React.StrictMode deliberately replays effects in the Vite development server.
-  // The results and details routes each issue a search; allow the development replay.
-  expect(capturedRequests.length).toBeGreaterThanOrEqual(2);
+  // Flight details are now loaded by the persisted opaque offer token;
+  // only the results page performs the flight search.
+  expect(capturedRequests.length).toBeGreaterThanOrEqual(1);
   expect(capturedRequests.every((request) => request.tripType === 'ONE_WAY')).toBe(true);
 });
 
