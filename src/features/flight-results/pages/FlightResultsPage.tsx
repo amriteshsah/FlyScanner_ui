@@ -233,7 +233,7 @@ export default function FlightResultsPage() {
                     </div>
                     <div className="result-actions">
                       <button className={savedFlights.some((item) => item.offerToken === flight.offerToken) ? 'result-save saved' : 'result-save'} type="button" onClick={() => void toggleSaved(flight.id)} disabled={Boolean(flight.offerToken && savingOfferToken === flight.offerToken)} aria-label={savedFlights.some((item) => item.offerToken === flight.offerToken) ? 'Remove saved flight' : 'Save flight'} aria-pressed={savedFlights.some((item) => item.offerToken === flight.offerToken)} title={flight.offerToken ? 'Save this flight to your account' : 'Only backend flight offers can be saved'}><Heart size={17} fill={savedFlights.some((item) => item.offerToken === flight.offerToken) ? 'currentColor' : 'none'} /></button>
-                      <Link className="details-button" to={'/flights/' + flight.id + '?' + query}>View flight details <ArrowUpRight size={16} /></Link>
+                      <Link className="details-button" to={'/flights/' + (flight.offerToken ?? flight.id) + '?' + query}>View flight details <ArrowUpRight size={16} /></Link>
                     </div>
                   </div>
                 </article>
