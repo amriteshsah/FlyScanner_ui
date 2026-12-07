@@ -116,9 +116,8 @@ function mapOffer(offer: BackendOffer, index: number, params: FlightSearchParams
   }
 
   return {
-    // IDs are positional because the details page repeats the same deterministic mock search.
-    // Real supplier offers will use a dedicated short-lived offer lookup endpoint.
-    id: index + 1,
+    // Backend offers have stable opaque tokens; keep positional IDs only for mock fixtures.
+    id: offer.offerToken,
     airline: 'Carrier ' + firstSegment.carrierCode,
     airlineCode: firstSegment.carrierCode,
     code: firstSegment.flightNumber,
