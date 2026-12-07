@@ -51,7 +51,7 @@ export default function FlightDetailsPage() {
         : searchFlightResults(criteria, controller.signal, searchSource)),
       getAirportCatalog(controller.signal),
     ])
-      .then(([searchResult, airportData]) => {
+      .then(async ([searchResult, airportData]) => {
         const selectedFlight = searchResult.offers.find((item) => String(item.id) === offerId) ?? null;
         setFlight(selectedFlight);
         setAirports(airportData);
