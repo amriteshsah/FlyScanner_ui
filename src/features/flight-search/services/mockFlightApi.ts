@@ -7,7 +7,7 @@ export type Airport = {
 };
 
 export type FlightResult = {
-  id: number | string;
+  id: number;
   airline: string;
   airlineCode: string;
   code: string;
