@@ -240,3 +240,62 @@ export async function searchFlightResults(
 
   return mapBackendResponse(payload, params);
 }
+
+
+export type AffiliatePartnerOption = {
+  partnerCode: string;
+  partnerName: string;
+  partnerType: 'AIRLINE' | 'OTA';
+  linkType: 'SEARCH_PAGE' | 'AFFILIATE_DEEP_LINK';
+  displayLabel: string;
+  offerExpiresAt: string;
+};
+
+export type AffiliateClickResult = {
+  clickToken: string;
+  redirectUrl: string;
+  partnerName: string;
+  partnerType: 'AIRLINE' | 'OTA';
+  linkType: 'SEARCH_PAGE' | 'AFFILIATE_DEEP_LINK';
+  expiresAt: string;
+};
+
+async function affiliateApiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(API_BASE_URL + path, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init?.headers,
+    },
+  });
+  const payload = await response.json().catch(() => null) as (T & { message?: string; detail?: string }) | null;
+  if (!response.ok) {
+    throw new Error(payload?.message || payload?.detail || 'Affiliate provider request failed (' + response.status + ').');
+  }
+  if (payload === null) throw new Error('FlyScanner returned an empty affiliate response.');
+  return payload;
+}
+
+export function getOfferAffiliatePartners(offerToken: string, signal?: AbortSignal): Promise<AffiliatePartnerOption[]> {
+  return affiliateApiRequest<AffiliatePartnerOption[]>(
+    '/api/v1/offers/' + encodeURIComponent(offerToken) + '/partners',
+    { method: 'GET', signal },
+  );
+}
+
+export function createAffiliateClick(offerToken: string, partnerCode: string): Promise<AffiliateClickResult> {
+  return affiliateApiRequest<AffiliateClickResult>('/api/v1/affiliate-clicks', {
+    method: 'POST',
+    body: JSON.stringify({ offerToken, partnerCode }),
+  });
+}
+
+export function getAffiliateRedirectHref(redirectUrl: string): string {
+  // Only allow the relative FlyScanner redirect endpoint. Never navigate directly
+  // to a partner URL returned by a search result or arbitrary API payload.
+  if (!/^\/api\/v1\/affiliate-redirects\/[A-Za-z0-9_-]{20,80}$/.test(redirectUrl)) {
+    throw new Error('FlyScanner returned an invalid affiliate redirect link.');
+  }
+  return API_BASE_URL + redirectUrl;
+}
