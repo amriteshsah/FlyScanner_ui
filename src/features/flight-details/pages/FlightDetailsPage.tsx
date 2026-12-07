@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, Check, Clock3, Heart, Luggage
 import { Link, useParams, useSearchParams } from 'react-router';
 import SiteHeader from '../../../components/layout/SiteHeader';
 import { type Airport, type FlightResult, getAirportCatalog } from '../../flight-search/services/mockFlightApi';
-import { getFlightSearchSource, searchFlightResults } from '../../flight-search/services/flightSearchApi';
+import { createAffiliateClick, getAffiliateRedirectHref, getFlightSearchSource, getOfferAffiliatePartners, searchFlightResults, type AffiliatePartnerOption } from '../../flight-search/services/flightSearchApi';
 import { cabinLabel, createFlightSearchQuery, formatTravelDate, parseFlightSearchParams } from '../../flight-search/utils/searchQuery';
 import { getSavedFlightsFromApi, removeSavedFlightFromApi, saveFlightToApi, type SavedFlightRecord } from '../../account/services/authApi';
 
@@ -21,6 +21,9 @@ export default function FlightDetailsPage() {
   const [notice, setNotice] = useState('');
   const [savedFlights, setSavedFlights] = useState<SavedFlightRecord[]>([]);
   const [saving, setSaving] = useState(false);
+  const [partners, setPartners] = useState<AffiliatePartnerOption[]>([]);
+  const [partnersLoading, setPartnersLoading] = useState(false);
+  const [redirectingPartner, setRedirectingPartner] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -44,8 +47,25 @@ export default function FlightDetailsPage() {
       getAirportCatalog(controller.signal),
     ])
       .then(([searchResult, airportData]) => {
-        setFlight(searchResult.offers.find((item) => String(item.id) === offerId) ?? null);
+        const selectedFlight = searchResult.offers.find((item) => String(item.id) === offerId) ?? null;
+        setFlight(selectedFlight);
         setAirports(airportData);
+        if (selectedFlight?.offerToken && searchSource === 'backend') {
+          setPartnersLoading(true);
+          try {
+            const partnerOptions = await getOfferAffiliatePartners(selectedFlight.offerToken, controller.signal);
+            if (!controller.signal.aborted) setPartners(partnerOptions);
+          } catch (reason) {
+            if (!controller.signal.aborted && reason instanceof Error && reason.name !== 'AbortError') {
+              setPartners([]);
+              setNotice('Partner destinations are temporarily unavailable. You can still review the Sabre offer.');
+            }
+          } finally {
+            if (!controller.signal.aborted) setPartnersLoading(false);
+          }
+        } else {
+          setPartners([]);
+        }
       })
       .catch((reason: unknown) => {
         if (reason instanceof Error && reason.name !== 'AbortError') {
@@ -64,6 +84,21 @@ export default function FlightDetailsPage() {
   const resultQuery = criteria
     ? createFlightSearchQuery(criteria) + (sourceParam ? '&source=' + encodeURIComponent(sourceParam) : '')
     : '';
+
+  async function continueToPartner(partner: AffiliatePartnerOption) {
+    if (!flight?.offerToken) {
+      setNotice('Partner redirects are available for live backend offers only.');
+      return;
+    }
+    setRedirectingPartner(partner.partnerCode);
+    try {
+      const click = await createAffiliateClick(flight.offerToken, partner.partnerCode);
+      window.location.assign(getAffiliateRedirectHref(click.redirectUrl));
+    } catch (reason) {
+      setNotice(reason instanceof Error ? reason.message : 'Could not open this partner. Please try again.');
+      setRedirectingPartner(null);
+    }
+  }
 
   async function toggleSaved() {
     if (!flight) return;
@@ -170,8 +205,30 @@ export default function FlightDetailsPage() {
                   <div className="price-breakdown">
                     <div className="price-total"><span>{criteria.returnDate ? 'Combined round-trip fare' : 'Total fare'}</span><strong>{money(flight.price)}</strong></div>
                   </div>
-                  <button className="provider-button" type="button" onClick={() => setNotice(flight.affiliateRedirectAvailable ? 'Affiliate redirect is not available for this offer yet.' : 'Affiliate booking redirection is not connected for this offer. No booking has been made.')}>Continue to provider <ArrowRight size={18} /></button>
-                  <small className="price-note">No booking is made in this demo.</small>
+                  <div className="affiliate-partners" aria-label="Airline and OTA booking destinations">
+                    <div className="affiliate-partners-heading">
+                      <strong>Continue with a partner</strong>
+                      <small>Choose an airline or travel agency to check its current fare.</small>
+                    </div>
+                    {partnersLoading && <p role="status">Loading airline and OTA destinations…</p>}
+                    {!partnersLoading && partners.length === 0 && <p className="price-note">No approved partner destinations are available for this offer yet.</p>}
+                    {partners.map((partner) => (
+                      <button
+                        className="provider-button affiliate-partner-button"
+                        type="button"
+                        key={partner.partnerCode}
+                        disabled={redirectingPartner !== null}
+                        onClick={() => void continueToPartner(partner)}
+                      >
+                        <span className="affiliate-partner-copy">
+                          <strong>{partner.partnerName}</strong>
+                          <small>{partner.partnerType === 'AIRLINE' ? 'Airline' : 'OTA'} · {partner.linkType === 'AFFILIATE_DEEP_LINK' ? 'Affiliate link' : 'Partner search page'}</small>
+                        </span>
+                        {redirectingPartner === partner.partnerCode ? 'Opening…' : <ArrowRight size={18} />}
+                      </button>
+                    ))}
+                  </div>
+                  <small className="price-note">No booking or payment is made by FlyScanner. Recheck the fare, baggage and rules on the partner website.</small>
                 </article>
                 <div className="detail-security-note"><ShieldCheck size={17} /><span><strong>Compare with confidence</strong><small>Always recheck the final fare, baggage and rules with the airline or travel provider.</small></span></div>
               </aside>
@@ -179,7 +236,7 @@ export default function FlightDetailsPage() {
           </>
         )}
       </main>
-      {flight && !loading && <div className="mobile-provider-bar"><div><small>Estimated total</small><strong>{money(flight.price)}</strong></div><button type="button" onClick={() => setNotice('Affiliate booking redirection is not connected for this offer. No booking has been made.')}>Continue <ArrowRight size={17} /></button></div>}
+      {flight && !loading && <div className="mobile-provider-bar"><div><small>Estimated total</small><strong>{money(flight.price)}</strong></div><span>{partners.length} partner option{partners.length === 1 ? '' : 's'} below</span></div>}
       <div className={notice ? 'toast visible' : 'toast'} role="status" aria-live="polite"><span>{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>
     </div>
   );
