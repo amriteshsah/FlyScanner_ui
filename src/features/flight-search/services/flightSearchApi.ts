@@ -298,3 +298,22 @@ export function getAffiliateRedirectHref(redirectUrl: string): string {
   }
   return API_BASE_URL + redirectUrl;
 }
+
+export async function getFlightOffer(offerToken: string, signal?: AbortSignal): Promise<FlightResult> {
+  const response = await fetch(API_BASE_URL + '/api/v1/offers/' + encodeURIComponent(offerToken), {
+    headers: { Accept: 'application/json' }, signal,
+  });
+  const payload = await response.json().catch(() => null) as BackendOffer | { detail?: string; message?: string } | null;
+  if (!response.ok) {
+    const error = payload as { detail?: string; message?: string } | null;
+    throw new Error(error?.detail || error?.message || 'Flight offer lookup failed (' + response.status + ').');
+  }
+  if (!payload || !('offerToken' in payload)) throw new Error('FlyScanner returned an invalid flight offer.');
+  return mapOffer(payload as BackendOffer, 0, {
+    originCode: (payload as BackendOffer).itinerary[0]?.origin ?? '',
+    destinationCode: (payload as BackendOffer).itinerary[0]?.destination ?? '',
+    departureDate: (payload as BackendOffer).itinerary[0]?.departureDate ?? '',
+    returnDate: (payload as BackendOffer).itinerary[1]?.departureDate,
+    adults: 1, cabinClass: 'ECONOMY',
+  });
+}
