@@ -1014,3 +1014,15 @@ input,select{accent-color:#2865e9}
   .traveller-popover { width: auto; }
   .traveller-popover .counter button { width: 42px; height: 42px; }
 }
+
+
+/* Phase 1 affiliate partner choices */
+.affiliate-partners{display:flex;flex-direction:column;gap:10px;margin:18px 0 12px}
+.affiliate-partners-heading{display:flex;flex-direction:column;gap:4px}
+.affiliate-partners-heading strong{font-size:14px;color:#182b45}
+.affiliate-partners-heading small,.affiliate-partner-copy small{font-size:12px;color:#64748b;line-height:1.45}
+.affiliate-partner-button{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 14px}
+.affiliate-partner-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.affiliate-partner-copy strong{font-size:14px}
+.affiliate-partner-button:disabled{opacity:.65;cursor:wait}
+.mobile-provider-bar>span{font-size:12px;color:#64748b}
