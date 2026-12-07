@@ -116,8 +116,8 @@ function mapOffer(offer: BackendOffer, index: number, params: FlightSearchParams
   }
 
   return {
-    // Backend offers have stable opaque tokens; keep positional IDs only for mock fixtures.
-    id: offer.offerToken,
+    // Keep a numeric presentation ID; details navigation uses the opaque offerToken for backend offers.
+    id: index + 1,
     airline: 'Carrier ' + firstSegment.carrierCode,
     airlineCode: firstSegment.carrierCode,
     code: firstSegment.flightNumber,
